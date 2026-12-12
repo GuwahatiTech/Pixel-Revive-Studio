@@ -1,0 +1,6 @@
+{
+  "name": "PixelRevive Studio",
+  "description": "Restore. Refine. Reimagine. A privacy-first image and video restoration platform by GuwahatiTech.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
