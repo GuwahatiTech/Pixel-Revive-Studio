@@ -1,4 +1,4 @@
-import { createTrackedObjectUrl } from '../core/privacy';
+import { createTrackedObjectUrl, revokeTrackedObjectUrl } from '../core/privacy';
 import type { ProcessingStage, StudioError } from '../core/types';
 import { validateVideoFile } from '../core/validation';
 import type { VideoAssetState } from './contracts';
@@ -81,6 +81,7 @@ export async function loadLocalVideoFile(
     onProgress({ stage: 'ready', progress: 100, message: 'Video stream staged locally.' });
     return { asset, error: null };
   } catch {
+    revokeTrackedObjectUrl(objectUrl);
     return {
       asset: null,
       error: {

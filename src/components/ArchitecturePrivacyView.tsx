@@ -29,28 +29,40 @@ export function ArchitecturePrivacyView({ onPurgeSessionMedia }: ArchitecturePri
 
   const capabilityRows = [
     {
-      label: 'Local-Only Execution Guard',
-      available: capabilities.localExecutionEnforced,
-      detail: 'Enforced in Stage 1 — zero external upload endpoints configured',
+      label: 'Network Upload Prevention',
+      statusText: capabilities.networkIsolationVerified ? 'Verified' : 'Not Verified',
+      positive: capabilities.networkIsolationVerified,
+      detail:
+        'Stage 1 defines no media upload endpoints by design, but browser-level network blocking (such as strict CSP isolation) is not technically verified at runtime.',
+    },
+    {
+      label: 'Object URL Memory API',
+      statusText: capabilities.objectUrlApiAvailable ? 'Available' : 'Unavailable',
+      positive: capabilities.objectUrlApiAvailable,
+      detail: 'Tracks and revokes local in-memory media previews on replacement, clearing, and unload',
     },
     {
       label: 'Browser FileReader & Blob API',
-      available: capabilities.fileReaderAvailable,
+      statusText: capabilities.fileReaderAvailable ? 'Available' : 'Unavailable',
+      positive: capabilities.fileReaderAvailable,
       detail: 'Used for local image and video file validation',
     },
     {
       label: 'HTML Canvas 2D Surface',
-      available: capabilities.canvasAvailable,
+      statusText: capabilities.canvasAvailable ? 'Available' : 'Unavailable',
+      positive: capabilities.canvasAvailable,
       detail: 'Reserved for Phase 2 selection masks and frame rendering',
     },
     {
       label: 'WebAssembly Runtime',
-      available: capabilities.webAssemblyAvailable,
+      statusText: capabilities.webAssemblyAvailable ? 'Available' : 'Unavailable',
+      positive: capabilities.webAssemblyAvailable,
       detail: 'Target runtime for local Phase 2/3 image & video codecs',
     },
     {
       label: 'WebGPU Compute Adapter',
-      available: capabilities.webGpuAvailable,
+      statusText: capabilities.webGpuAvailable ? 'Available' : 'Unavailable',
+      positive: capabilities.webGpuAvailable,
       detail: 'Optional hardware acceleration path for local restoration models',
     },
   ];
@@ -72,7 +84,7 @@ export function ArchitecturePrivacyView({ onPurgeSessionMedia }: ArchitecturePri
         <div className="rounded-xl border border-[#1E2942] bg-[#101624] p-6 space-y-4">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="h-5 w-5 text-[#60A5FA]" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-white">Local-First Privacy Guarantees</h2>
+            <h2 className="text-base font-semibold text-white">Local-First Privacy Architecture</h2>
           </div>
           <p className="text-sm text-[#94A3B8] leading-relaxed">{PRIVACY_POLICY.summary}</p>
           <ul className="space-y-2.5 text-sm text-[#CBD5E1]">
@@ -119,10 +131,10 @@ export function ArchitecturePrivacyView({ onPurgeSessionMedia }: ArchitecturePri
                 </div>
                 <span
                   className={`text-xs font-medium whitespace-nowrap shrink-0 ${
-                    row.available ? 'text-[#60A5FA]' : 'text-[#94A3B8]'
+                    row.positive ? 'text-[#60A5FA]' : 'text-[#94A3B8]'
                   }`}
                 >
-                  {row.available ? 'Available' : 'Unavailable'}
+                  {row.statusText}
                 </span>
               </div>
             ))}

@@ -202,9 +202,8 @@ export function DashboardView({
               <h2 id="privacy-strip-heading">Privacy-First Local Architecture</h2>
             </div>
             <p className="text-sm text-[#94A3B8] leading-relaxed">
-              Every file staged in PixelRevive Studio is decoded inside your browser via ephemeral
-              Object URLs. Nothing is transmitted to external servers, and memory references are revoked
-              when cleared.
+              Files staged in Stage 1 are decoded locally in your browser via tracked Object URLs, with
+              no media upload endpoints configured, and released when replaced, cleared, or unloaded.
             </p>
           </div>
           <button
@@ -244,7 +243,7 @@ export function DashboardView({
           <div className="rounded-xl border border-[#1E2942] bg-[#0F1420] px-6 py-8 text-center">
             <p className="text-sm font-medium text-[#E2E8F0]">No media staged in this session yet</p>
             <p className="mt-1 text-xs text-[#94A3B8] max-w-md mx-auto">
-              Open the Image Restoration or Video Restoration workspace to upload a local file or load
+              Open the Image Restoration or Video Restoration workspace to select a local file or load
               the bundled sample photograph.
             </p>
           </div>

@@ -89,7 +89,7 @@ export function ImageDropzone({
 
         <div className="flex items-center justify-center gap-2 pt-2 text-xs text-[#7B8BA8]">
           <ShieldCheck className="h-3.5 w-3.5 text-[#60A5FA] shrink-0" aria-hidden="true" />
-          <span>Local-only processing · No server upload</span>
+          <span>Local browser staging · Tracked Object URL memory</span>
         </div>
       </div>
     </div>

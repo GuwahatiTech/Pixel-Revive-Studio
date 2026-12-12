@@ -1,3 +1,4 @@
+import { resolveStudioAssetUrl } from '../core/assets';
 import type { EngineModuleDescriptor } from '../core/types';
 
 export interface ImageAssetState {
@@ -64,7 +65,7 @@ export interface ImageRestorationEngine {
 
 export const SAMPLE_IMAGE_ASSET = {
   name: 'archival_veranda_35mm.jpg',
-  url: '/src/assets/images/sample_archival_architecture_1797090605951.jpg',
+  url: resolveStudioAssetUrl('src/assets/images/sample_archival_architecture_1797090605951.jpg'),
   mimeType: 'image/jpeg',
   description: 'Local archival architectural sample photograph for testing viewport comparison and metadata inspection.',
 } as const;

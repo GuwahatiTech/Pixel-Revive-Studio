@@ -19,13 +19,13 @@ const ROUTE_META: Record<
   },
   image: {
     section: 'Image Restoration',
-    primaryLabel: 'Upload Image',
+    primaryLabel: 'Select Image',
     accent: 'blue',
     isUpload: true,
   },
   video: {
     section: 'Video Restoration',
-    primaryLabel: 'Upload Video',
+    primaryLabel: 'Select Video',
     accent: 'violet',
     isUpload: true,
   },

@@ -3,13 +3,13 @@ import type { LocalPrivacyCapabilities } from './types';
 const trackedObjectUrls = new Set<string>();
 
 export const PRIVACY_POLICY = {
-  mode: 'local-only' as const,
+  mode: 'local-first' as const,
   summary:
-    'Files opened in PixelRevive Studio stay inside your browser memory using ephemeral local Object URLs. No image or video bytes are uploaded to remote servers.',
+    'Stage 1 is designed to inspect and stage media locally in browser memory using ephemeral Object URLs, with no media upload endpoints configured. Browser-level network isolation is not technically enforced or verified at runtime.',
   guarantees: [
-    'Zero server uploads during file inspection, validation, and preview staging.',
-    'Ephemeral in-memory Object URLs are revoked automatically when media is cleared or replaced.',
-    'Future restoration engines are architected for local WebAssembly and WebGPU execution first.',
+    'Stage 1 workflows decode and inspect media locally without calling remote media upload endpoints.',
+    'Ephemeral in-memory Object URLs are tracked and revoked on replacement, clearing, decode errors, and unload.',
+    'Future restoration engines are architected for local WebAssembly and WebGPU execution wherever practical.',
   ],
 };
 
@@ -19,12 +19,14 @@ export function createTrackedObjectUrl(blob: Blob): string {
   return url;
 }
 
-export function revokeTrackedObjectUrl(url: string | null | undefined): void {
-  if (!url) return;
+export function revokeTrackedObjectUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
   if (trackedObjectUrls.has(url)) {
     URL.revokeObjectURL(url);
     trackedObjectUrls.delete(url);
+    return true;
   }
+  return false;
 }
 
 export function revokeAllTrackedObjectUrls(): number {
@@ -43,10 +45,14 @@ export function getTrackedObjectUrlCount(): number {
 export function inspectLocalCapabilities(): LocalPrivacyCapabilities {
   const hasWindow = typeof window !== 'undefined';
   const hasNavigator = typeof navigator !== 'undefined';
+  const hasObjectUrlApi =
+    typeof URL !== 'undefined' &&
+    typeof URL.createObjectURL === 'function' &&
+    typeof URL.revokeObjectURL === 'function';
 
   return {
-    localExecutionEnforced: true,
-    externalUploadsAllowed: false,
+    networkIsolationVerified: false,
+    objectUrlApiAvailable: hasObjectUrlApi,
     fileReaderAvailable: hasWindow && typeof FileReader !== 'undefined',
     canvasAvailable: hasWindow && typeof HTMLCanvasElement !== 'undefined',
     webAssemblyAvailable: typeof WebAssembly !== 'undefined',

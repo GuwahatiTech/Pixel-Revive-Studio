@@ -100,7 +100,7 @@ export function Sidebar({
             <span>Local-First Privacy</span>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-[#94A3B8]">
-            Media stays in local browser memory. Zero remote uploads.
+            Stage 1 decodes media locally in browser memory with tracked Object URLs.
           </p>
           <p className="mt-2 text-xs text-[#7B8BA8] tabular-nums">
             Session items: <span className="text-[#CBD5E1] font-mono">{sessionCount}</span>

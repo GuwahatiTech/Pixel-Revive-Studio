@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArchitecturePrivacyView } from './components/ArchitecturePrivacyView';
 import { DashboardView } from './components/DashboardView';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { revokeAllTrackedObjectUrls } from './modules/core/privacy';
+import { revokeAllTrackedObjectUrls, revokeTrackedObjectUrl } from './modules/core/privacy';
 import type { SessionMediaRecord, WorkspaceRoute } from './modules/core/types';
 import { ImageWorkspace } from './modules/image/components/ImageWorkspace';
 import type { ImageAssetState } from './modules/image/contracts';
@@ -22,17 +22,40 @@ export default function App() {
   const [videoUploadTrigger, setVideoUploadTrigger] = useState(0);
 
   useEffect(() => {
+    const handlePageHide = () => {
+      revokeAllTrackedObjectUrls();
+    };
+    window.addEventListener('pagehide', handlePageHide);
     return () => {
+      window.removeEventListener('pagehide', handlePageHide);
       revokeAllTrackedObjectUrls();
     };
   }, []);
 
-  const handleRecordMedia = (record: SessionMediaRecord) => {
+  const handleImageAssetChange = useCallback((nextAsset: ImageAssetState | null) => {
+    setImageAsset((prev) => {
+      if (prev && prev.objectUrl !== nextAsset?.objectUrl) {
+        revokeTrackedObjectUrl(prev.objectUrl);
+      }
+      return nextAsset;
+    });
+  }, []);
+
+  const handleVideoAssetChange = useCallback((nextAsset: VideoAssetState | null) => {
+    setVideoAsset((prev) => {
+      if (prev && prev.objectUrl !== nextAsset?.objectUrl) {
+        revokeTrackedObjectUrl(prev.objectUrl);
+      }
+      return nextAsset;
+    });
+  }, []);
+
+  const handleRecordMedia = useCallback((record: SessionMediaRecord) => {
     setSessionHistory((prev) => {
       const filtered = prev.filter((item) => item.name !== record.name || item.domain !== record.domain);
       return [record, ...filtered].slice(0, 12);
     });
-  };
+  }, []);
 
   const handlePrimaryTopBarAction = () => {
     if (activeRoute === 'image') {
@@ -46,11 +69,12 @@ export default function App() {
     setActiveRoute('image');
   };
 
-  const handlePurgeAllSessionMedia = () => {
+  const handlePurgeAllSessionMedia = useCallback(() => {
+    revokeAllTrackedObjectUrls();
     setImageAsset(null);
     setVideoAsset(null);
     setSessionHistory([]);
-  };
+  }, []);
 
   return (
     <div className="min-h-screen flex bg-[#0B0E14] text-[#E6ECF8]">
@@ -81,7 +105,7 @@ export default function App() {
           {activeRoute === 'image' && (
             <ImageWorkspace
               asset={imageAsset}
-              onAssetChange={setImageAsset}
+              onAssetChange={handleImageAssetChange}
               onRecordMedia={handleRecordMedia}
               uploadTriggerCount={imageUploadTrigger}
             />
@@ -90,7 +114,7 @@ export default function App() {
           {activeRoute === 'video' && (
             <VideoWorkspace
               asset={videoAsset}
-              onAssetChange={setVideoAsset}
+              onAssetChange={handleVideoAssetChange}
               onRecordMedia={handleRecordMedia}
               uploadTriggerCount={videoUploadTrigger}
             />

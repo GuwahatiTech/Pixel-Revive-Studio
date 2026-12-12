@@ -1,4 +1,4 @@
-import { createTrackedObjectUrl } from '../core/privacy';
+import { createTrackedObjectUrl, revokeTrackedObjectUrl } from '../core/privacy';
 import type { ProcessingStage, StudioError } from '../core/types';
 import { validateImageFile } from '../core/validation';
 import { SAMPLE_IMAGE_ASSET, type ImageAssetState } from './contracts';
@@ -61,6 +61,7 @@ export async function loadLocalImageFile(
     onProgress({ stage: 'ready', progress: 100, message: 'Image staged locally for inspection.' });
     return { asset, error: null };
   } catch {
+    revokeTrackedObjectUrl(objectUrl);
     return {
       asset: null,
       error: {
@@ -79,6 +80,7 @@ export async function loadSampleImageAsset(
   onProgress: (update: ImageLoadProgress) => void
 ): Promise<{ asset: ImageAssetState | null; error: StudioError | null }> {
   onProgress({ stage: 'validating', progress: 25, message: 'Loading bundled local sample photograph...' });
+  let objectUrl: string | null = null;
   try {
     const response = await fetch(SAMPLE_IMAGE_ASSET.url);
     if (!response.ok) {
@@ -86,7 +88,7 @@ export async function loadSampleImageAsset(
     }
     const blob = await response.blob();
     onProgress({ stage: 'decoding', progress: 60, message: 'Decoding sample dimensions locally...' });
-    const objectUrl = createTrackedObjectUrl(blob);
+    objectUrl = createTrackedObjectUrl(blob);
     const { width, height } = await decodeImageDimensions(objectUrl);
 
     onProgress({ stage: 'staging', progress: 90, message: 'Mounting Original & Processed comparison stage...' });
@@ -107,13 +109,14 @@ export async function loadSampleImageAsset(
     onProgress({ stage: 'ready', progress: 100, message: 'Sample photograph staged locally.' });
     return { asset, error: null };
   } catch {
+    revokeTrackedObjectUrl(objectUrl);
     return {
       asset: null,
       error: {
         code: 'DECODE_FAILED',
         title: 'Sample photograph could not be loaded',
         message: 'The local sample asset failed to decode in the current browser session.',
-        guidance: 'Drop any PNG, JPEG, or WebP file from your device into the upload area instead.',
+        guidance: 'Drop any PNG, JPEG, or WebP file from your device into the drop area instead.',
         domain: 'image',
         timestamp: new Date().toISOString(),
       },

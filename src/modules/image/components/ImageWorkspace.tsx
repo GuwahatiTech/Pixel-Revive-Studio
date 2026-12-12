@@ -1,8 +1,8 @@
-import { Clock, Cpu, RefreshCw, ScanSearch, Scissors, Trash2, Upload } from 'lucide-react';
+import { Clock, Cpu, Lock, ScanSearch, Scissors, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { ErrorBanner } from '../../../components/ErrorBanner';
 import { ProgressBanner } from '../../../components/ProgressBanner';
-import { createEngineNotImplementedError, createIdleJob, transitionJobState } from '../../core/pipeline';
+import { createIdleJob, transitionJobState } from '../../core/pipeline';
 import { revokeTrackedObjectUrl } from '../../core/privacy';
 import type { ProcessingJobState, SessionMediaRecord } from '../../core/types';
 import {
@@ -32,6 +32,16 @@ export function ImageWorkspace({
   const [job, setJob] = useState<ProcessingJobState>(() => createIdleJob());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastTriggerRef = useRef(uploadTriggerCount);
+  const isMountedRef = useRef(true);
+  const loadRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      loadRequestIdRef.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     if (uploadTriggerCount > lastTriggerRef.current) {
@@ -43,9 +53,6 @@ export function ImageWorkspace({
   const isBusy = job.stage === 'validating' || job.stage === 'decoding' || job.stage === 'staging';
 
   const commitLoadedAsset = (nextAsset: ImageAssetState) => {
-    if (asset && asset.objectUrl !== nextAsset.objectUrl) {
-      revokeTrackedObjectUrl(asset.objectUrl);
-    }
     onAssetChange(nextAsset);
     onRecordMedia({
       id: nextAsset.id,
@@ -61,9 +68,16 @@ export function ImageWorkspace({
   };
 
   const handleFileSelected = async (file: File) => {
+    const requestId = ++loadRequestIdRef.current;
     const result = await loadLocalImageFile(file, (update) => {
+      if (!isMountedRef.current || requestId !== loadRequestIdRef.current) return;
       setJob(transitionJobState(update.stage, update.progress, update.message));
     });
+
+    if (!isMountedRef.current || requestId !== loadRequestIdRef.current) {
+      revokeTrackedObjectUrl(result.asset?.objectUrl);
+      return;
+    }
 
     if (result.error) {
       setJob(transitionJobState('error', 100, result.error.title, result.error));
@@ -76,9 +90,16 @@ export function ImageWorkspace({
   };
 
   const handleLoadSample = async () => {
+    const requestId = ++loadRequestIdRef.current;
     const result = await loadSampleImageAsset((update) => {
+      if (!isMountedRef.current || requestId !== loadRequestIdRef.current) return;
       setJob(transitionJobState(update.stage, update.progress, update.message));
     });
+
+    if (!isMountedRef.current || requestId !== loadRequestIdRef.current) {
+      revokeTrackedObjectUrl(result.asset?.objectUrl);
+      return;
+    }
 
     if (result.error) {
       setJob(transitionJobState('error', 100, result.error.title, result.error));
@@ -99,16 +120,9 @@ export function ImageWorkspace({
   };
 
   const handleClearMedia = () => {
-    if (asset) {
-      revokeTrackedObjectUrl(asset.objectUrl);
-    }
+    loadRequestIdRef.current += 1;
     onAssetChange(null);
     setJob(createIdleJob());
-  };
-
-  const handleInvokePlannedEngine = (engineName: string, targetPhase: string) => {
-    const error = createEngineNotImplementedError('image', engineName, targetPhase);
-    setJob(transitionJobState('error', 100, error.title, error));
   };
 
   return (
@@ -118,7 +132,7 @@ export function ImageWorkspace({
         type="file"
         accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff"
         onChange={handleInputChange}
-        aria-label="Upload local image file"
+        aria-label="Select local image file"
         className="hidden"
       />
 
@@ -235,82 +249,60 @@ export function ImageWorkspace({
               </p>
             </div>
 
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                aria-label="Selection and Masking — Planned for Phase 2"
-                onClick={() =>
-                  handleInvokePlannedEngine('Precision Selection & Masking Engine', 'Phase 2')
-                }
-                className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#1F2C47] bg-[#131B2D] px-3.5 py-2.5 text-left hover:border-[#30456E] transition-colors min-h-[44px]"
-              >
+            <ul aria-label="Planned Phase 2 image engine slots" className="space-y-2.5">
+              <li className="flex items-center justify-between gap-3 rounded-lg border border-[#1B263D] bg-[#0E1523] px-3.5 py-2.5 min-h-[44px] opacity-85">
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <Scissors className="h-4 w-4 text-[#60A5FA] shrink-0" aria-hidden="true" />
+                  <Scissors className="h-4 w-4 text-[#64748B] shrink-0" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className="block text-xs font-medium text-white truncate">
+                    <span className="block text-xs font-medium text-[#CBD5E1] truncate">
                       Selection &amp; Masking
                     </span>
                     <span className="block text-[11px] text-[#7B8BA8]">Planned · Phase 2</span>
                   </span>
                 </span>
-                <Clock className="h-3.5 w-3.5 text-[#7B8BA8] shrink-0" aria-hidden="true" />
-              </button>
+                <Clock className="h-3.5 w-3.5 text-[#64748B] shrink-0" aria-hidden="true" />
+              </li>
 
-              <button
-                type="button"
-                aria-label="Artifact Detection — Planned for Phase 2"
-                onClick={() =>
-                  handleInvokePlannedEngine('Artifact & Defect Detection Engine', 'Phase 2')
-                }
-                className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#1F2C47] bg-[#131B2D] px-3.5 py-2.5 text-left hover:border-[#30456E] transition-colors min-h-[44px]"
-              >
+              <li className="flex items-center justify-between gap-3 rounded-lg border border-[#1B263D] bg-[#0E1523] px-3.5 py-2.5 min-h-[44px] opacity-85">
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <ScanSearch className="h-4 w-4 text-[#60A5FA] shrink-0" aria-hidden="true" />
+                  <ScanSearch className="h-4 w-4 text-[#64748B] shrink-0" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className="block text-xs font-medium text-white truncate">
+                    <span className="block text-xs font-medium text-[#CBD5E1] truncate">
                       Artifact Detection
                     </span>
                     <span className="block text-[11px] text-[#7B8BA8]">Planned · Phase 2</span>
                   </span>
                 </span>
-                <Clock className="h-3.5 w-3.5 text-[#7B8BA8] shrink-0" aria-hidden="true" />
-              </button>
+                <Clock className="h-3.5 w-3.5 text-[#64748B] shrink-0" aria-hidden="true" />
+              </li>
 
-              <button
-                type="button"
-                aria-label="Restoration Engine — Planned for Phase 2"
-                onClick={() =>
-                  handleInvokePlannedEngine('Image Restoration & Recovery Engine', 'Phase 2')
-                }
-                className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#1F2C47] bg-[#131B2D] px-3.5 py-2.5 text-left hover:border-[#30456E] transition-colors min-h-[44px]"
-              >
+              <li className="flex items-center justify-between gap-3 rounded-lg border border-[#1B263D] bg-[#0E1523] px-3.5 py-2.5 min-h-[44px] opacity-85">
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <Cpu className="h-4 w-4 text-[#60A5FA] shrink-0" aria-hidden="true" />
+                  <Cpu className="h-4 w-4 text-[#64748B] shrink-0" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className="block text-xs font-medium text-white truncate">
+                    <span className="block text-xs font-medium text-[#CBD5E1] truncate">
                       Restoration Engine
                     </span>
                     <span className="block text-[11px] text-[#7B8BA8]">Planned · Phase 2</span>
                   </span>
                 </span>
-                <Clock className="h-3.5 w-3.5 text-[#7B8BA8] shrink-0" aria-hidden="true" />
-              </button>
-            </div>
+                <Clock className="h-3.5 w-3.5 text-[#64748B] shrink-0" aria-hidden="true" />
+              </li>
+            </ul>
 
             <div className="border-t border-[#1A243B] pt-4">
               <button
                 type="button"
-                onClick={() =>
-                  handleInvokePlannedEngine('Image Restoration Pipeline', 'Phase 2')
-                }
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#2B4375] bg-[#152442] px-4 py-2.5 text-xs font-medium text-[#93C5FD] hover:bg-[#1B3058] hover:text-white transition-colors whitespace-nowrap min-h-[42px]"
+                disabled
+                aria-disabled="true"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#1E2942] bg-[#0D131F] px-4 py-2.5 text-xs font-medium text-[#64748B] cursor-not-allowed whitespace-nowrap min-h-[42px]"
               >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Run Restoration Pipeline</span>
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Restoration Pipeline (Phase 2)</span>
               </button>
-              <p className="mt-2 text-[11px] text-[#7B8BA8] text-center">
-                {IMAGE_ENGINE_MODULES.filter((m) => m.status === 'planned').length} image engines
-                awaiting Phase 2 implementation
+              <p className="mt-2 text-[11px] text-[#7B8BA8] text-center leading-relaxed">
+                Disabled in Stage 1 — {IMAGE_ENGINE_MODULES.filter((m) => m.status === 'planned').length}{' '}
+                image engines are not yet implemented.
               </p>
             </div>
           </section>

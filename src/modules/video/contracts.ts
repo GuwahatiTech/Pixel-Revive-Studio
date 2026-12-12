@@ -1,3 +1,4 @@
+import { resolveStudioAssetUrl } from '../core/assets';
 import type { EngineModuleDescriptor } from '../core/types';
 
 export interface VideoAssetState {
@@ -55,7 +56,7 @@ export interface VideoRestorationEngine {
 }
 
 export const VIDEO_PREVIEW_REFERENCE_STILL = {
-  url: '/src/assets/images/sample_cinema_frame_1797090606391.jpg',
+  url: resolveStudioAssetUrl('src/assets/images/sample_cinema_frame_1797090606391.jpg'),
   alt: 'Cinematic dusk street reference frame for the Video Restoration workspace preview',
 } as const;
 

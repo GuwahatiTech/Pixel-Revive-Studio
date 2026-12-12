@@ -61,8 +61,8 @@ export interface SessionMediaRecord {
 }
 
 export interface LocalPrivacyCapabilities {
-  localExecutionEnforced: boolean;
-  externalUploadsAllowed: boolean;
+  networkIsolationVerified: false;
+  objectUrlApiAvailable: boolean;
   fileReaderAvailable: boolean;
   canvasAvailable: boolean;
   webAssemblyAvailable: boolean;

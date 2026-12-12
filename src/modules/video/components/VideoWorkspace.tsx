@@ -3,6 +3,7 @@ import {
   Cpu,
   Film,
   Layers,
+  Lock,
   Pause,
   Play,
   ScanLine,
@@ -13,7 +14,7 @@ import {
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { ErrorBanner } from '../../../components/ErrorBanner';
 import { ProgressBanner } from '../../../components/ProgressBanner';
-import { createEngineNotImplementedError, createIdleJob, transitionJobState } from '../../core/pipeline';
+import { createIdleJob, transitionJobState } from '../../core/pipeline';
 import { revokeTrackedObjectUrl } from '../../core/privacy';
 import type { ProcessingJobState, SessionMediaRecord } from '../../core/types';
 import {
@@ -46,6 +47,25 @@ export function VideoWorkspace({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastTriggerRef = useRef(uploadTriggerCount);
+  const isMountedRef = useRef(true);
+  const loadRequestIdRef = useRef(0);
+
+  const releaseVideoElement = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  };
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      loadRequestIdRef.current += 1;
+      releaseVideoElement();
+    };
+  }, []);
 
   useEffect(() => {
     if (uploadTriggerCount > lastTriggerRef.current) {
@@ -57,9 +77,16 @@ export function VideoWorkspace({
   const isBusy = job.stage === 'validating' || job.stage === 'decoding' || job.stage === 'staging';
 
   const handleFileSelected = async (file: File) => {
+    const requestId = ++loadRequestIdRef.current;
     const result = await loadLocalVideoFile(file, (update) => {
+      if (!isMountedRef.current || requestId !== loadRequestIdRef.current) return;
       setJob(transitionJobState(update.stage, update.progress, update.message));
     });
+
+    if (!isMountedRef.current || requestId !== loadRequestIdRef.current) {
+      revokeTrackedObjectUrl(result.asset?.objectUrl);
+      return;
+    }
 
     if (result.error) {
       setJob(transitionJobState('error', 100, result.error.title, result.error));
@@ -67,9 +94,7 @@ export function VideoWorkspace({
     }
 
     if (result.asset) {
-      if (asset && asset.objectUrl !== result.asset.objectUrl) {
-        revokeTrackedObjectUrl(asset.objectUrl);
-      }
+      releaseVideoElement();
       setIsPlaying(false);
       setCurrentTime(0);
       onAssetChange(result.asset);
@@ -107,9 +132,8 @@ export function VideoWorkspace({
   };
 
   const handleClearMedia = () => {
-    if (asset) {
-      revokeTrackedObjectUrl(asset.objectUrl);
-    }
+    loadRequestIdRef.current += 1;
+    releaseVideoElement();
     setIsPlaying(false);
     setCurrentTime(0);
     onAssetChange(null);
@@ -136,11 +160,6 @@ export function VideoWorkspace({
     setCurrentTime(nextTime);
   };
 
-  const handleInvokePlannedEngine = (engineName: string, targetPhase: string) => {
-    const error = createEngineNotImplementedError('video', engineName, targetPhase);
-    setJob(transitionJobState('error', 100, error.title, error));
-  };
-
   return (
     <div className="mx-auto max-w-[1280px] space-y-6 pb-12">
       <input
@@ -148,7 +167,7 @@ export function VideoWorkspace({
         type="file"
         accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.webm,.mov,.mkv"
         onChange={handleInputChange}
-        aria-label="Upload local video file"
+        aria-label="Select local video file"
         className="hidden"
       />
 
@@ -241,7 +260,7 @@ export function VideoWorkspace({
 
                 <div className="flex items-center justify-center gap-2 pt-2 text-xs text-[#7B8BA8]">
                   <ShieldCheck className="h-3.5 w-3.5 text-[#A78BFA] shrink-0" aria-hidden="true" />
-                  <span>Local browser inspection · Zero cloud upload</span>
+                  <span>Local browser inspection · Tracked Object URL memory</span>
                 </div>
               </div>
             </div>
@@ -406,87 +425,65 @@ export function VideoWorkspace({
             <div className="space-y-1">
               <h2 className="text-sm font-semibold text-white">Video Engine Slots</h2>
               <p className="text-xs text-[#7B8BA8] leading-relaxed">
-                Separate Phase 3 temporal engine contracts. Selecting a planned engine reports its
-                current integration status transparently.
+                Separate Phase 3 temporal engine contracts. Unfinished engines are non-operational in
+                Stage 1 and never simulated.
               </p>
             </div>
 
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                aria-label="Frame Extraction — Planned for Phase 3"
-                onClick={() =>
-                  handleInvokePlannedEngine('Frame Extraction & Timeline Decoder', 'Phase 3')
-                }
-                className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#242345] bg-[#141528] px-3.5 py-2.5 text-left hover:border-[#423873] transition-colors min-h-[44px]"
-              >
+            <ul aria-label="Planned Phase 3 video engine slots" className="space-y-2.5">
+              <li className="flex items-center justify-between gap-3 rounded-lg border border-[#1E213D] bg-[#0F1222] px-3.5 py-2.5 min-h-[44px] opacity-85">
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <Film className="h-4 w-4 text-[#A78BFA] shrink-0" aria-hidden="true" />
+                  <Film className="h-4 w-4 text-[#64748B] shrink-0" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className="block text-xs font-medium text-white truncate">
+                    <span className="block text-xs font-medium text-[#CBD5E1] truncate">
                       Frame Extraction
                     </span>
                     <span className="block text-[11px] text-[#7B8BA8]">Planned · Phase 3</span>
                   </span>
                 </span>
-                <Clock className="h-3.5 w-3.5 text-[#7B8BA8] shrink-0" aria-hidden="true" />
-              </button>
+                <Clock className="h-3.5 w-3.5 text-[#64748B] shrink-0" aria-hidden="true" />
+              </li>
 
-              <button
-                type="button"
-                aria-label="Temporal Detection — Planned for Phase 3"
-                onClick={() =>
-                  handleInvokePlannedEngine('Temporal Artifact & Flicker Detector', 'Phase 3')
-                }
-                className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#242345] bg-[#141528] px-3.5 py-2.5 text-left hover:border-[#423873] transition-colors min-h-[44px]"
-              >
+              <li className="flex items-center justify-between gap-3 rounded-lg border border-[#1E213D] bg-[#0F1222] px-3.5 py-2.5 min-h-[44px] opacity-85">
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <ScanLine className="h-4 w-4 text-[#A78BFA] shrink-0" aria-hidden="true" />
+                  <ScanLine className="h-4 w-4 text-[#64748B] shrink-0" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className="block text-xs font-medium text-white truncate">
+                    <span className="block text-xs font-medium text-[#CBD5E1] truncate">
                       Temporal Detection
                     </span>
                     <span className="block text-[11px] text-[#7B8BA8]">Planned · Phase 3</span>
                   </span>
                 </span>
-                <Clock className="h-3.5 w-3.5 text-[#7B8BA8] shrink-0" aria-hidden="true" />
-              </button>
+                <Clock className="h-3.5 w-3.5 text-[#64748B] shrink-0" aria-hidden="true" />
+              </li>
 
-              <button
-                type="button"
-                aria-label="Temporal Restoration — Planned for Phase 3"
-                onClick={() =>
-                  handleInvokePlannedEngine('Multi-Frame Video Restoration Engine', 'Phase 3')
-                }
-                className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#242345] bg-[#141528] px-3.5 py-2.5 text-left hover:border-[#423873] transition-colors min-h-[44px]"
-              >
+              <li className="flex items-center justify-between gap-3 rounded-lg border border-[#1E213D] bg-[#0F1222] px-3.5 py-2.5 min-h-[44px] opacity-85">
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <Cpu className="h-4 w-4 text-[#A78BFA] shrink-0" aria-hidden="true" />
+                  <Cpu className="h-4 w-4 text-[#64748B] shrink-0" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className="block text-xs font-medium text-white truncate">
+                    <span className="block text-xs font-medium text-[#CBD5E1] truncate">
                       Temporal Restoration
                     </span>
                     <span className="block text-[11px] text-[#7B8BA8]">Planned · Phase 3</span>
                   </span>
                 </span>
-                <Clock className="h-3.5 w-3.5 text-[#7B8BA8] shrink-0" aria-hidden="true" />
-              </button>
-            </div>
+                <Clock className="h-3.5 w-3.5 text-[#64748B] shrink-0" aria-hidden="true" />
+              </li>
+            </ul>
 
             <div className="border-t border-[#1A243B] pt-4">
               <button
                 type="button"
-                onClick={() =>
-                  handleInvokePlannedEngine('Video Restoration Pipeline', 'Phase 3')
-                }
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#423275] bg-[#21193D] px-4 py-2.5 text-xs font-medium text-[#C4B5FD] hover:bg-[#2C2054] hover:text-white transition-colors whitespace-nowrap min-h-[42px]"
+                disabled
+                aria-disabled="true"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#1E2942] bg-[#0D131F] px-4 py-2.5 text-xs font-medium text-[#64748B] cursor-not-allowed whitespace-nowrap min-h-[42px]"
               >
-                <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Run Video Restoration</span>
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Video Restoration (Phase 3)</span>
               </button>
-              <p className="mt-2 text-[11px] text-[#7B8BA8] text-center">
-                {VIDEO_ENGINE_MODULES.filter((m) => m.status === 'planned').length} video engines
-                awaiting Phase 3 implementation
+              <p className="mt-2 text-[11px] text-[#7B8BA8] text-center leading-relaxed">
+                Disabled in Stage 1 — {VIDEO_ENGINE_MODULES.filter((m) => m.status === 'planned').length}{' '}
+                video engines are not yet implemented.
               </p>
             </div>
           </section>
