@@ -14,6 +14,7 @@ import {
 import { IMAGE_ENGINE_MODULES, type ImageAssetState } from '../contracts';
 import { loadLocalImageFile, loadSampleImageAsset } from '../loader';
 import { ImageComparisonStage } from './ImageComparisonStage';
+import { ImageSelectionEditor } from './ImageSelectionEditor';
 import { ImageDropzone } from './ImageDropzone';
 
 interface ImageWorkspaceProps {
@@ -179,7 +180,10 @@ export function ImageWorkspace({
         {/* Left/Center: Dropzone or Comparison Workspace */}
         <div className="min-w-0 space-y-4">
           {asset ? (
-            <ImageComparisonStage asset={asset} />
+            <>
+  <ImageComparisonStage asset={asset} />
+  <ImageSelectionEditor asset={asset} />
+</>
           ) : (
             <ImageDropzone
               onFileSelected={(file) => void handleFileSelected(file)}
